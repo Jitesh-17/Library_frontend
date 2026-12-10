@@ -3,37 +3,88 @@ import {
   BookOpen,
   Users,
   BookMarked,
-  Clock
+  RotateCcw
 } from 'lucide-react';
 
-const stats = [
-  {
-    title: 'Total Books',
-    value: '1,250',
-    icon: BookOpen,
-    color: 'bg-blue-100 text-blue-600'
-  },
-  {
-    title: 'Total Members',
-    value: '320',
-    icon: Users,
-    color: 'bg-purple-100 text-purple-600'
-  },
-  {
-    title: 'Books Borrowed',
-    value: '86',
-    icon: BookMarked,
-    color: 'bg-orange-100 text-orange-600'
-  },
-  {
-    title: 'Overdue Books',
-    value: '12',
-    icon: Clock,
-    color: 'bg-red-100 text-red-600'
-  }
-];
+import { useLibrary } from '../context/LibraryContext';
 
 function Dashboard() {
+  const { books, members, records } = useLibrary();
+
+  const activeRecords = records.filter(
+    (record) => record.returnDate === null
+  );
+
+  const returnedRecords = records.filter(
+    (record) => record.returnDate !== null
+  );
+
+  const stats = [
+    {
+      title: 'Total Books',
+      value: books.length,
+      icon: BookOpen,
+      color: 'bg-blue-100 text-blue-600'
+    },
+    {
+      title: 'Total Members',
+      value: members.length,
+      icon: Users,
+      color: 'bg-purple-100 text-purple-600'
+    },
+    {
+      title: 'Currently Borrowed',
+      value: activeRecords.length,
+      icon: BookMarked,
+      color: 'bg-orange-100 text-orange-600'
+    },
+    {
+      title: 'Returned Books',
+      value: returnedRecords.length,
+      icon: RotateCcw,
+      color: 'bg-green-100 text-green-600'
+    }
+  ];
+
+  const formatDate = (date) => {
+    if (!date) return '-';
+
+    return new Date(date + 'T00:00:00').toLocaleDateString('en-IN');
+  };
+
+  const activities = records.flatMap((record) => {
+    const book = books.find((item) => item.id === record.bookId);
+    const member = members.find(
+      (item) => item.memberId === record.memberId
+    );
+
+    const events = [
+      {
+        id: `borrow-${record.borrowId}`,
+        bookTitle: book?.title || 'Unknown Book',
+        memberName: member?.memberName || 'Unknown Member',
+        type: 'Borrowed',
+        date: record.borrowDate
+      }
+    ];
+
+    if (record.returnDate) {
+      events.push({
+        id: `return-${record.borrowId}`,
+        bookTitle: book?.title || 'Unknown Book',
+        memberName: member?.memberName || 'Unknown Member',
+        type: 'Returned',
+        date: record.returnDate
+      });
+    }
+
+    return events;
+  });
+
+  const recentActivities = activities
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 5);
+
   return (
     <div className="space-y-8">
 
@@ -86,54 +137,51 @@ function Dashboard() {
           Recent Activity
         </h2>
 
-        <div className="space-y-4">
+        {recentActivities.length > 0 ? (
+          <div className="space-y-4">
 
-          <div className="flex justify-between items-center border-b pb-4">
-            <div>
-              <p className="font-medium text-slate-800">
-                Clean Code
-              </p>
-              <p className="text-sm text-slate-500">
-                Borrowed by Rahul Sharma
-              </p>
-            </div>
+            {recentActivities.map((activity, index) => (
+              <div
+                key={activity.id}
+                className={`flex justify-between items-center ${
+                  index !== recentActivities.length - 1
+                    ? 'border-b pb-4'
+                    : ''
+                }`}
+              >
+                <div>
+                  <p className="font-medium text-slate-800">
+                    {activity.bookTitle}
+                  </p>
 
-            <span className="text-sm text-blue-600">
-              Borrowed
-            </span>
+                  <p className="text-sm text-slate-500">
+                    {activity.type} by {activity.memberName}
+                  </p>
+
+                  <p className="text-xs text-slate-400 mt-1">
+                    {formatDate(activity.date)}
+                  </p>
+                </div>
+
+                <span
+                  className={`text-sm font-medium ${
+                    activity.type === 'Borrowed'
+                      ? 'text-blue-600'
+                      : 'text-green-600'
+                  }`}
+                >
+                  {activity.type}
+                </span>
+              </div>
+            ))}
+
           </div>
+        ) : (
+          <p className="text-sm text-slate-500 py-6 text-center">
+            No recent activity.
+          </p>
+        )}
 
-          <div className="flex justify-between items-center border-b pb-4">
-            <div>
-              <p className="font-medium text-slate-800">
-                Effective Java
-              </p>
-              <p className="text-sm text-slate-500">
-                Returned by Aman Das
-              </p>
-            </div>
-
-            <span className="text-sm text-green-600">
-              Returned
-            </span>
-          </div>
-
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="font-medium text-slate-800">
-                Spring in Action
-              </p>
-              <p className="text-sm text-slate-500">
-                Borrowed by Priya Singh
-              </p>
-            </div>
-
-            <span className="text-sm text-blue-600">
-              Borrowed
-            </span>
-          </div>
-
-        </div>
       </div>
 
     </div>
